@@ -1,0 +1,120 @@
+"use client";
+import CalendarPanel from "./CalendarPanel";
+import {useState,useEffect,useRef} from "react";
+import {Check,Plus,Play,BookOpen,CalendarDays,ListChecks,GraduationCap,LogOut,X} from "lucide-react";
+import {createClient} from "../../lib/supabase/client";
+import {arrange,dateOf,time,steps} from "./schedule.mjs";
+import "./planner.css";
+
+const links=[["Today",CalendarDays],["Tasks",ListChecks],["Syllabus",BookOpen],["IMS",GraduationCap]];
+function Timer({session,stop}){
+ const [left,setLeft]=useState(session.minutes*60);
+ useEffect(()=>{
+  const end=Date.now()+session.minutes*60000;
+  const clock=setInterval(()=>setLeft(Math.max(0,Math.ceil((end-Date.now())/1000))),500);
+  return ()=>clearInterval(clock);
+ },[session]);
+ return <div className="focusbar">{session.title} · {left?time(left):"Time’s up"} <button onClick={stop} aria-label="Stop timer"><X size={18}/></button></div>
+}
+export default function Planner({uid,email,today,chapters,initial,classes,logout}){
+ const [tasks,setTasks]=useState(initial),[lessons,setLessons]=useState(classes);
+ const [tab,go]=useState("Today"),[busy,lock]=useState(false),[error,warn]=useState("");
+ const [timer,start]=useState(null),dialog=useRef(null);
+ const [slots,setSlots]=useState([]);
+ const rows=arrange(today,chapters,tasks,lessons,slots),items=rows.filter(x=>!x.fixed);
+ const n=items.filter(x=>x.completed_at).length,total=tasks.filter(x=>x.kind==="chapter"&&x.completed_at).length;
+ const days=Math.max(0,(Date.parse("2027-11-28")-Date.parse(today))/86400000);
+ const complete=c=>tasks.filter(x=>x.chapter===c.code&&x.completed_at).length;
+ async function write(action){
+  if(busy)return;
+  lock(true);warn("");
+  try{await action(createClient())}catch(e){warn(e.message||"Save failed. Reload and try again.")}
+  finally{lock(false)}
+ }
+ useEffect(()=>{
+  const check=setInterval(()=>{if(dateOf(Date.now())!==today)window.location.reload()},60000);
+  return ()=>clearInterval(check);
+ },[today]);
+ useEffect(()=>{
+  const pending=initial.filter(x=>x.kind==="personal"&&!x.important&&!x.completed_at&&x.planned_date<today);
+  if(!pending.length)return;
+  const db=createClient();
+  db.from("pace_tasks").update({planned_date:today}).eq("user_id",uid).eq("kind","personal").eq("important",false).is("completed_at",null).lt("planned_date",today)
+   .then(({error})=>{if(error)warn(error.message);else setTasks(prev=>prev.map(t=>pending.some(p=>p.id===t.id)&&!t.completed_at?{...t,planned_date:today}:t))});
+ },[today,uid,initial]);
+ function tick(x){
+  write(async db=>{
+   const data={user_id:uid,title:x.title,kind:x.kind,minutes:x.minutes,important:!!x.important,
+    due_date:x.due_date||today,planned_date:today,completed_at:x.completed_at?null:new Date().toISOString()};
+   let q=db.from("pace_tasks");
+   if(x.kind==="chapter"&&x.completed_at)q=q.delete().eq("user_id",uid).eq("id",x.id);
+   else if(x.kind==="personal")q=q.update(data).eq("user_id",uid).eq("id",x.id);
+   else if(x.kind==="daily")q=q.upsert({...data,id:x.id},{onConflict:"user_id,id"});
+   else q=q.insert({...data,chapter:x.chapter,step:x.step});
+   const {data:saved,error}=await q.select().single();if(error)throw error;
+   setTasks(prev=>prev.filter(t=>t.id!==saved.id).concat(x.kind==="chapter"&&x.completed_at?[]:[saved]));
+  });
+ }
+ function add(e,lesson=false){
+  e.preventDefault();const form=e.currentTarget,f=Object.fromEntries(new FormData(form));
+  write(async db=>{
+   if(lesson&&f.start>=f.end)throw Error("Choose an end time after the start.");
+   const payload=lesson?{chapter:f.code,title:"IMS · "+chapters.find(c=>c.code===f.code).title,
+    starts_at:f.date+"T"+f.start+":00+05:30",ends_at:f.date+"T"+f.end+":00+05:30"}:
+    {kind:"personal",title:f.title.trim(),minutes:Number(f.minutes),important:!!f.priority,due_date:f.date,planned_date:f.date};
+   const {data,error}=await db.from(lesson?"pace_lessons":"pace_tasks").insert({...payload,user_id:uid}).select().single();
+   if(error)throw error;
+   if(lesson)setLessons(prev=>[...prev,data].sort((a,b)=>a.starts_at.localeCompare(b.starts_at)));
+   else {setTasks(prev=>[...prev,data]);dialog.current.close();if(f.date>today)go("Tasks")}
+   form.reset();
+  });
+ }
+ function remove(x,lesson){
+  if(!confirm("Remove "+x.title+"?"))return;
+  write(async db=>{
+   const {error}=await db.from(lesson?"pace_lessons":"pace_tasks").delete().eq("user_id",uid).eq("id",x.id).select().single();
+   if(error)throw error;
+   (lesson?setLessons:setTasks)(prev=>prev.filter(t=>t.id!==x.id));
+  });
+ }
+ return <main className="pace">
+ <header><b><i>///</i> Pace</b><button className="primary" onClick={()=>dialog.current.showModal()}><Plus size={17}/> Add task</button></header>
+ <div className="shell"><nav>{links.map(([label,Icon])=><button className={tab===label?"sel":""} key={label} onClick={()=>go(label)}><Icon size={18}/>{label}</button>)}
+ <form action={logout}><button title={email} aria-label="Sign out"><LogOut size={17}/><span>Sign out</span></button></form></nav>
+ <section key={tab}>
+ <small>{new Date(today).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})} · IST</small>
+ <h1>{tab==="Today"?"Today’s plan":tab}</h1>
+ {error&&<p role="alert">{error}</p>}
+ {tab==="Today"&&<><div className="line"><strong>{n} of {items.length} done</strong><span>{items.filter(x=>x.completed_at).reduce((a,x)=>a+x.minutes,0)} min completed</span></div>
+ <progress value={n} max={items.length}/>
+ {rows.map(x=><div className={"entry "+(x.fixed?"routine":"")} key={x.id||x.chapter||x.title+x.s}>
+ <time>{x.s===null?"Full":time(x.s)}</time>
+ {!x.fixed&&<button className={"circle "+(x.completed_at?"checked":"")} disabled={busy} aria-label={"Toggle "+x.title} aria-pressed={!!x.completed_at} onClick={()=>tick(x)}>{x.completed_at&&<Check size={14}/>}</button>}
+ <div><strong className={x.completed_at?"strike":""}>{x.title}</strong>
+ <p className={x.important?"urgent":""}>{x.fixed?"Until "+time(x.e):[x.tag,x.step&&steps[x.step-1],x.minutes+" min",x.s===null&&"No free slot"].filter(Boolean).join(" · ")}</p></div>
+ {!x.fixed&&!x.completed_at&&<button aria-label={"Start "+x.title} title="Start timer" onClick={()=>start({...x})}><Play size={16}/></button>}</div>)}</>}
+ {tab==="Tasks"&&<><p>Flexible tasks move to today when you open the dashboard. Important deadlines stay visible.</p>
+ {!tasks.some(x=>x.kind==="personal")&&<p>No personal tasks yet. Use Add task to create one.</p>}
+ {tasks.filter(x=>x.kind==="personal").sort((a,b)=>a.planned_date.localeCompare(b.planned_date)).map(x=><div key={x.id} className="entry"><div><strong>{x.title}</strong><p>{x.completed_at?"Done":x.important?"Important":"Flexible"} · {x.planned_date} · {x.minutes} min</p></div><button disabled={busy} aria-label="Delete task" onClick={()=>remove(x,false)}><X size={18}/></button></div>)}</>}
+ {tab==="Syllabus"&&[1,2,3,4].map(m=><details key={m}><summary>Module {m} · {chapters.filter(x=>x.module===m).length} chapters</summary>
+ {chapters.filter(x=>x.module===m).map(c=><div className="entry" key={c.code}><div>{c.title}<p>{c.code} · {steps[complete(c)]||"Complete"}</p></div>{complete(c)}/7</div>)}</details>)}
+ {tab==="IMS"&&<><p>Default classes run Tue, Thu and Sat from 16:00 to 18:00. Enter every lesson for a month once you start replacing that month’s defaults.</p>
+ <form onSubmit={e=>add(e,true)} className="fields"><label>Chapter<select name="code">{chapters.map(c=><option key={c.code} value={c.code}>{c.code} · {c.title}</option>)}</select></label>
+ <label>Date<input name="date" type="date" defaultValue={today} required/></label>
+ <label>Start<input name="start" type="time" defaultValue="16:00" required/></label><label>End<input name="end" type="time" defaultValue="18:00" required/></label>
+ <button className="primary" disabled={busy}>Add lesson</button></form>
+ {lessons.map(x=><div className="entry" key={x.id}><div>{x.title}<p>{new Date(x.starts_at).toLocaleString("en-GB",{timeZone:"Asia/Kolkata"})}</p></div><button aria-label="Remove lesson" disabled={busy} onClick={()=>remove(x,true)}><X size={18}/></button></div>)}</>}
+ </section>
+ <aside><article><small>CAT · 28 Nov 2027</small><h2>{days} <span>days left</span></h2>
+ <svg viewBox="0 0 260 90" aria-hidden="true"><circle cx="193" cy="39" r="23" fill="#e4efaf"/>{Array.from({length:13},(_,i)=><path key={i} d={`M-8 ${42+i*4} Q50 ${-22+i*9} 130 ${50+i*4} T280 ${22+i*6}`} stroke="#9ebba3" fill="none"/>)}</svg></article><CalendarPanel tasks={tasks} lessons={lessons} onBusy={setSlots}/>
+ <h3>Study progress</h3><p>{total} of {chapters.length*7} steps</p>
+ {["QA","LRDI","VARC"].map(s=>{const list=chapters.filter(c=>c.subject===s),num=list.reduce((a,c)=>a+complete(c),0);return <div key={s}><div className="line"><b>{s}</b>{num}/{list.length*7}</div><progress max={list.length*7} value={num}/></div>})}
+ </aside></div>
+ <dialog ref={dialog}><form className="fields" onSubmit={e=>add(e)}><div className="line"><h3>Add task</h3><button type="button" aria-label="Close" onClick={()=>dialog.current.close()}><X/></button></div>
+ <label>Task<input name="title" required maxLength={130} placeholder="Review arithmetic notes"/></label>
+ <label>Date<input name="date" type="date" min={today} defaultValue={today} required/></label>
+ <label>Minutes<input name="minutes" type="number" min="5" max="240" defaultValue="30" required/></label>
+ <label><input type="checkbox" name="priority"/> Important · keep deadline</label>
+ {error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>Save task</button></form></dialog>
+ {timer&&<Timer key={timer.title} session={timer} stop={()=>start(null)}/>}</main>
+}

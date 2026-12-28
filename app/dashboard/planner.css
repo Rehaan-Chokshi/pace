@@ -1,0 +1,50 @@
+.pace{--ink:#173e32;--line:#e1e5dd;background:#fafbf7;color:#22312b;min-height:100dvh;font:15px/1.5 system-ui,sans-serif;padding:0 5% 50px;color-scheme:light}
+.pace header,.pace .line,.pace .entry,.pace button,.pace .focusbar{display:flex;align-items:center;gap:12px}
+.pace header,.pace .line{justify-content:space-between}
+.pace header,.pace .shell{max-width:1260px;margin:auto}
+.pace header{border-bottom:1px solid var(--line);height:84px;font-size:26px;letter-spacing:-1px;color:var(--ink)}
+.pace i{color:#398267;letter-spacing:-3px;margin-right:6px}
+.pace button{cursor:pointer;border-radius:9px;padding:10px;font:500 14px system-ui;letter-spacing:0;transition:background .18s}
+.pace button:hover,.pace .sel{background:#e4eee6;color:var(--ink)}
+.pace button:disabled{opacity:.6}
+.pace .primary,.pace .checked,.pace .focusbar{background:var(--ink);color:white;justify-content:center}
+.pace .primary{padding:11px 18px}
+.pace .primary:hover{background:#26634c;color:white}
+.pace .shell{display:grid;grid-template-columns:168px minmax(0,1fr) 252px;gap:5%;padding:40px 0}
+.pace nav button{width:100%;margin-bottom:5px}
+.pace nav form{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+.pace h1,.pace h2{font:normal clamp(38px,4vw,56px)/1.15 Georgia;letter-spacing:-2px;margin:8px 0 26px}
+.pace small{font-size:11px;text-transform:uppercase;letter-spacing:1.45px;font-weight:650}
+.pace .line,.pace p,.pace time{font-size:13px;color:#607069}
+.pace .line{margin-top:18px}
+.pace progress{width:100%;height:6px;border:none;display:block;margin:10px 0 18px;accent-color:#337553;border-radius:10px;overflow:hidden}
+.pace progress::-webkit-progress-bar{background:#e3e8df}
+.pace progress::-webkit-progress-value{background:#337553;transition:width .4s}
+.pace .entry,.pace summary{border-top:1px solid var(--line);padding:17px 0}
+.pace .entry>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.pace time{width:47px;font-variant-numeric:tabular-nums}
+.pace .routine{padding:10px 0;color:#637168}
+.pace .routine>div{border-left:3px solid #bdcabe;padding-left:15px}
+.pace .routine p{display:inline-block;margin-left:12px}
+.pace strong{font-weight:550}
+.pace .circle{border-radius:50%;width:22px;height:22px;border:1px solid #93a79b;padding:0}
+.pace .strike{text-decoration:line-through;color:#819287}
+.pace article{background:#173e32;color:white;padding:23px 22px 0;border-radius:16px;overflow:hidden;margin-bottom:35px}
+.pace h2{margin-bottom:0;color:#e4efaf}
+.pace h2 span{font:14px system-ui;letter-spacing:0;color:white}
+.pace article svg{width:calc(100% + 44px);margin:0 -22px}
+.pace h3,.pace summary{font-size:17px;font-weight:600}
+.pace summary{cursor:pointer;margin-top:12px}
+.pace dialog{margin:auto;width:min(92vw,410px);border-radius:16px;padding:22px;color:var(--ink);background:white}
+.pace dialog::backdrop{background:#122c2366}
+.pace .fields{display:grid;gap:14px;margin:15px 0}
+.pace input:not([type=checkbox]),.pace select{display:block;border:1px solid #cbd3cc;padding:10px;border-radius:8px;width:100%;margin-top:5px}
+.pace label{min-width:0}
+.pace .urgent,.pace [role=alert]{color:#ac4a26}
+.pace .focusbar{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;width:max-content;max-width:90vw}
+@media(prefers-reduced-motion:no-preference){.pace section,.pace dialog[open]{animation:appear .24s ease-out}@keyframes appear{from{opacity:.3;transform:translateY(6px)}}}
+@media(max-width:960px){.pace .shell{grid-template-columns:minmax(0,1fr) 230px;padding-top:20px;gap:22px}.pace nav{grid-column:1/-1;display:flex;justify-content:space-between}.pace nav button{width:auto}.pace nav form{margin:0;border:0;padding:0}}
+@media(max-width:680px){.pace .shell{display:block}.pace nav{margin-bottom:24px}.pace nav button{font-size:12px;flex-direction:column;gap:5px;padding:7px}.pace nav form span{display:none}.pace aside{margin-top:32px}.pace .entry{gap:7px}.pace time{width:40px}.pace header{height:68px}.pace .routine p{display:block;margin:0}}
+.pace .googlebox{border-block:1px solid var(--line);padding:18px 0;margin:0 0 24px}
+.pace .googlebox p{margin:6px 0 12px}
+.pace .googlebox button{width:100%;justify-content:center}
