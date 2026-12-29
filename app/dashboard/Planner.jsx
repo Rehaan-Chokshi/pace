@@ -1,4 +1,6 @@
 "use client";
+import ImportIMS from "./ImportIMS";
+import "./ims.css";
 import CalendarPanel from "./CalendarPanel";
 import {useState,useEffect,useRef} from "react";
 import {Check,Plus,Play,BookOpen,CalendarDays,ListChecks,GraduationCap,LogOut,X} from "lucide-react";
@@ -87,7 +89,7 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  {error&&<p role="alert">{error}</p>}
  {tab==="Today"&&<><div className="line"><strong>{n} of {items.length} done</strong><span>{items.filter(x=>x.completed_at).reduce((a,x)=>a+x.minutes,0)} min completed</span></div>
  <progress value={n} max={items.length}/>
- {rows.map(x=><div className={"entry "+(x.fixed?"routine":"")} key={x.id||x.chapter||x.title+x.s}>
+ {rows.map(x=><div className={"entry "+(x.fixed?"routine":"")} key={x.id||x.chapter||x.title+x.s+x.e}>
  <time>{x.s===null?"Full":time(x.s)}</time>
  {!x.fixed&&<button className={"circle "+(x.completed_at?"checked":"")} disabled={busy} aria-label={"Toggle "+x.title} aria-pressed={!!x.completed_at} onClick={()=>tick(x)}>{x.completed_at&&<Check size={14}/>}</button>}
  <div><strong className={x.completed_at?"strike":""}>{x.title}</strong>
@@ -98,7 +100,7 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  {tasks.filter(x=>x.kind==="personal").sort((a,b)=>a.planned_date.localeCompare(b.planned_date)).map(x=><div key={x.id} className="entry"><div><strong>{x.title}</strong><p>{x.completed_at?"Done":x.important?"Important":"Flexible"} · {x.planned_date} · {x.minutes} min</p></div><button disabled={busy} aria-label="Delete task" onClick={()=>remove(x,false)}><X size={18}/></button></div>)}</>}
  {tab==="Syllabus"&&[1,2,3,4].map(m=><details key={m}><summary>Module {m} · {chapters.filter(x=>x.module===m).length} chapters</summary>
  {chapters.filter(x=>x.module===m).map(c=><div className="entry" key={c.code}><div>{c.title}<p>{c.code} · {steps[complete(c)]||"Complete"}</p></div>{complete(c)}/7</div>)}</details>)}
- {tab==="IMS"&&<><p>Default classes run Tue, Thu and Sat from 16:00 to 18:00. Enter every lesson for a month once you start replacing that month’s defaults.</p>
+ {tab==="IMS"&&<><ImportIMS uid={uid} today={today} chapters={chapters} lessons={lessons} setLessons={setLessons}/><h3>Manual lessons</h3><p>Default classes run Tue, Thu and Sat from 16:00 to 18:00. Enter every lesson for a month once you start replacing that month’s defaults.</p>
  <form onSubmit={e=>add(e,true)} className="fields"><label>Chapter<select name="code">{chapters.map(c=><option key={c.code} value={c.code}>{c.code} · {c.title}</option>)}</select></label>
  <label>Date<input name="date" type="date" defaultValue={today} required/></label>
  <label>Start<input name="start" type="time" defaultValue="16:00" required/></label><label>End<input name="end" type="time" defaultValue="18:00" required/></label>
@@ -118,3 +120,4 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  {error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>Save task</button></form></dialog>
  {timer&&<Timer key={timer.title} session={timer} stop={()=>start(null)}/>}</main>
 }
+

@@ -29,7 +29,7 @@ export default function CalendarPanel({tasks,lessons,onBusy}){
    }
    onBusy(data.busy);setConnected(data.connected);
    const failed=new URLSearchParams(window.location.search).get("calendar")==="failed";
-   setLabel(failed?"Authorization failed. Check test users, URL and permissions.":data.connected?data.count+" upcoming today · 10 min alerts":"Use primary calendar availability to plan today. Sessions go to a separate Pace calendar.");
+   setLabel(failed?"Authorization failed. Check test users, URL and permissions.":data.connected?data.count+" upcoming today · 10 min alerts · daily sync":"Use primary calendar availability for daily planning, even when Pace is closed. Sessions go to a separate Pace calendar.");
    if(location.search.includes("calendar="))history.replaceState(null,"",location.pathname);
   }catch{setLabel("Calendar request failed. Try again.")}
   finally{
@@ -53,3 +53,4 @@ export default function CalendarPanel({tasks,lessons,onBusy}){
  {connected!==false&&<button disabled={working} onClick={()=>{if(confirm("Stop syncing and remove the saved token? Existing Google events will stay."))run("disconnect")}}>Disconnect</button>}
  {connected===null&&<button disabled={working} onClick={()=>run("sync")}>Retry</button>}</div>
 }
+

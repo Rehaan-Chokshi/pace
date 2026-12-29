@@ -1,0 +1,9 @@
+.pace .imsbox{background:white;padding:20px;border:1px solid var(--line);border-radius:14px;margin-bottom:26px}
+.pace .imsbox fieldset,.pace .imsbox .imsrow{min-width:0;grid-template-columns:minmax(0,1fr)}
+.pace .imsbox button{justify-content:center;border:1px solid var(--line)}
+.pace .imsbox button:disabled{opacity:.45;cursor:default}
+.pace .imsbox input::file-selector-button{background:#e4eee6;cursor:pointer;border-radius:5px;padding:5px 9px;margin-right:10px}
+.pace .imsrow{padding-block:14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pace .imsrow input{accent-color:#173e32;width:17px;height:17px;vertical-align:middle}
+.pace .imsrow label{cursor:pointer}
+.pace .imsrow select{max-width:100%;text-overflow:ellipsis}

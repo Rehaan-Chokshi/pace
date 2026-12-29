@@ -9,12 +9,15 @@ export function config(){
  if(!origin||!client_id||!client_secret||!admin||!/^[a-f0-9]{64}$/i.test(key||""))throw Error("config");
  return {origin,client_id,client_secret,key:Buffer.from(key,"hex"),admin,redirect_uri:origin+"/api/calendar/callback"};
 }
+export function adminClient(){
+ const {admin}=config();
+ return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,admin,{auth:{persistSession:false,autoRefreshToken:false}});
+}
 export async function context(){
  const db=await serverClient();
  const {data:{user}}=await db.auth.getUser();
  if(!user)throw Error("login");
- const {admin}=config();
- const links=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,admin,{auth:{persistSession:false,autoRefreshToken:false}}).from("pace_google_links");
+ const links=adminClient().from("pace_google_links");
  return {db,uid:user.id,links};
 }
 export function seal(uid,text){
@@ -29,14 +32,15 @@ export function open(uid,value){
 }
 export async function token(params){
  const {client_id,client_secret}=config();
- const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({client_id,client_secret,...params}),cache:"no-store"});
+ const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({client_id,client_secret,...params}),signal:AbortSignal.timeout(9000),cache:"no-store"});
  if(!r.ok)throw Error("consent");
  return r.json();
 }
 export function calendar(access){
  return async(path,method="GET",body)=>{
- const r=await fetch("https://www.googleapis.com/calendar/v3/"+path,{method,headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
+ const r=await fetch("https://www.googleapis.com/calendar/v3/"+path,{method,headers:{Authorization:"Bearer "+access,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(9000),cache:"no-store"});
  if(!r.ok)throw Error(r.status===403?"permission":"google");
  return r.status===204?null:r.json();
  };
 }
+
