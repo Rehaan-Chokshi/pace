@@ -3,11 +3,14 @@ import ImportIMS from "./ImportIMS";
 import "./ims.css";
 import CalendarPanel from "./CalendarPanel";
 import {useState,useEffect,useRef} from "react";
-import {Check,Plus,Play,BookOpen,CalendarDays,ListChecks,GraduationCap,LogOut,X} from "lucide-react";
+import {Pencil,Repeat2,Check,Plus,Play,BookOpen,CalendarDays,ListChecks,GraduationCap,LogOut,X} from "lucide-react";
 import {createClient} from "../../lib/supabase/client";
 import {arrange,dateOf,time,steps} from "./schedule.mjs";
 import "./planner.css";
 import Syllabus from "./Syllabus";
+
+import {RoutineList,RoutineEditor} from "./Routines";
+import {routines,template,builtin,templateDate} from "./routines.mjs";
 
 const links=[["Today",CalendarDays],["Tasks",ListChecks],["Syllabus",BookOpen],["IMS",GraduationCap]];
 function Timer({session,stop}){
@@ -24,6 +27,31 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  const [tab,go]=useState("Today"),[busy,lock]=useState(false),[error,warn]=useState("");
  const [timer,start]=useState(null),dialog=useRef(null);
  const [slots,setSlots]=useState([]);
+ const [editing,setEditing]=useState(null);
+ const list=routines(tasks);
+ function edit(r){
+  warn("");setEditing(r);
+ }
+ async function saveRule(rule,remove=false){
+  const success=await write(async db=>{
+   const q=db.from("pace_tasks");
+   if(remove&&!builtin(rule.id)){
+    const {error}=await q.delete().eq("user_id",uid).eq("id",rule.id).eq("kind","daily").eq("planned_date",templateDate).select("id").single();
+    if(error)throw error;
+    setTasks(old=>old.filter(t=>t.id!==rule.id));
+   }else{
+    const row=template({...rule,disabled:remove},uid,today);
+    const {data,error}=await q.upsert(row,{onConflict:"user_id,id"}).select().single();
+    if(error)throw error;
+    setTasks(old=>old.filter(t=>t.id!==rule.id).concat(data));
+   }
+  });
+  if(success){
+   if(timer?.series===rule.id)start(null);
+   setEditing(null);
+   if(!remove&&(rule.start>today||!rule.days.includes(new Date(today).getUTCDay())))go("Tasks");
+  }
+ }
  const rows=arrange(today,chapters,tasks,lessons,slots),items=rows.filter(x=>!x.fixed);
  const n=items.filter(x=>x.completed_at).length,total=tasks.filter(x=>x.kind==="chapter"&&x.completed_at).length;
  const days=Math.max(0,(Date.parse("2027-11-28")-Date.parse(today))/86400000);
@@ -58,7 +86,8 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  }
  function tick(x,day=today,manual=false){
   return write(async db=>{
-   const data={user_id:uid,title:x.title,kind:x.kind,minutes:x.minutes,important:!!x.important,
+   // The database has a one-minute minimum. Anytime rows display and count zero.
+   const data={user_id:uid,title:x.title,kind:x.kind,minutes:x.anytime?1:x.minutes,important:!!x.important,
     due_date:x.due_date||day,planned_date:day,completed_at:x.completed_at?null:new Date().toISOString()};
    let q=db.from("pace_tasks");
    if(x.kind==="chapter"&&x.completed_at)q=q.delete().eq("user_id",uid).eq("id",x.id);
@@ -105,12 +134,14 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  {tab==="Today"&&<><div className="line"><strong>{n} of {items.length} done</strong><span>{items.filter(x=>x.completed_at).reduce((a,x)=>a+x.minutes,0)} min completed</span></div>
  <progress value={n} max={items.length}/>
  {rows.map(x=><div className={"entry "+(x.fixed?"routine":"")} key={x.id||x.chapter||x.title+x.s+x.e}>
- <time>{x.logged?"Done":x.s===null?"Full":time(x.s)}</time>
+ <time className={x.anytime?"noTime":""}>{x.anytime?"Anytime":x.logged?"Done":x.s===null?"Full":time(x.s)}</time>
  {!x.fixed&&<button className={"circle "+(x.completed_at?"checked":"")} disabled={busy} aria-label={"Toggle "+x.title} aria-pressed={!!x.completed_at} onClick={()=>tick(x)}>{x.completed_at&&<Check size={14}/>}</button>}
  <div><strong className={x.completed_at?"strike":""}>{x.title}</strong>
- <p className={x.important?"urgent":""}>{x.fixed?"Until "+time(x.e):[x.tag,x.step&&steps[x.step-1],x.minutes+" min",x.s===null&&"No free slot"].filter(Boolean).join(" · ")}</p></div>
- {!x.fixed&&!x.completed_at&&<button aria-label={"Start "+x.title} title="Start timer" onClick={()=>start({...x})}><Play size={16}/></button>}</div>)}</>}
- {tab==="Tasks"&&<><p>Flexible tasks move to today when you open the dashboard. Important deadlines stay visible.</p>
+ <p className={x.important||x.conflict?"urgent":""}>{x.conflict&&"Overlap · "}{x.anytime?"Routine":x.fixed?"Until "+time(x.e):[x.tag,x.step&&steps[x.step-1],x.minutes+" min",x.s===null&&"No free slot"].filter(Boolean).join(" · ")}</p></div>
+ <div className="seriesAction">
+ {x.series&&<button className="routineEdit" title="Edit routine" aria-label={"Edit routine "+x.title} onClick={()=>edit(list.find(r=>r.id===x.series))}><Pencil size={15}/></button>}
+ {!x.fixed&&!x.completed_at&&!x.anytime&&<button aria-label={"Start "+x.title} title="Start timer" onClick={()=>start({...x})}><Play size={16}/></button>}</div></div>)}</>}
+ {tab==="Tasks"&&<><RoutineList list={list} today={today} lessons={lessons} edit={edit}/><p>Flexible tasks move to today when you open the dashboard. Important deadlines stay visible.</p>
  {!tasks.some(x=>x.kind==="personal")&&<p>No personal tasks yet. Use Add task to create one.</p>}
  {tasks.filter(x=>x.kind==="personal").sort((a,b)=>a.planned_date.localeCompare(b.planned_date)).map(x=><div key={x.id} className="entry"><div><strong>{x.title}</strong><p>{x.completed_at?"Done":x.important?"Important":"Flexible"} · {x.planned_date} · {x.minutes} min</p></div><button disabled={busy} aria-label="Delete task" onClick={()=>remove(x,false)}><X size={18}/></button></div>)}</>}
  {tab==="Syllabus"&&<Syllabus chapters={chapters} tasks={tasks} today={today} lessons={lessons}
@@ -127,7 +158,9 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  <h3>Study progress</h3><p>{total} of {chapters.length*7} steps</p>
  {["QA","LRDI","VARC"].map(s=>{const list=chapters.filter(c=>c.subject===s),num=list.reduce((a,c)=>a+complete(c),0);return <div key={s}><div className="line"><b>{s}</b>{num}/{list.length*7}</div><progress max={list.length*7} value={num}/></div>})}
  </aside></div>
+ {editing&&<RoutineEditor initial={editing} today={today} lessons={lessons} save={saveRule} close={()=>{warn("");setEditing(null)}} busy={busy} error={error}/>}
  <dialog ref={dialog}><form className="fields" onSubmit={e=>add(e)}><div className="line"><h3>Add task</h3><button type="button" aria-label="Close" onClick={()=>dialog.current.close()}><X/></button></div>
+ <button type="button" className="repeatLink" onClick={()=>{const form=dialog.current.querySelector("form");const f=new FormData(form);dialog.current.close();edit({title:String(f.get("title")||""),start:f.get("date")||today,minutes:Number(f.get("minutes"))||30});form.reset()}}><Repeat2 size={16}/> Repeat every day or on selected days →</button>
  <label>Task<input name="title" required maxLength={130} placeholder="Review arithmetic notes"/></label>
  <label>Date<input name="date" type="date" min={today} defaultValue={today} required/></label>
  <label>Minutes<input name="minutes" type="number" min="5" max="240" defaultValue="30" required/></label>

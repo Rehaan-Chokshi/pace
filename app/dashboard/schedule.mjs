@@ -1,3 +1,4 @@
+import {routines,occurs,occurrence} from "./routines.mjs";
 export const steps=["Class exercise","Base Camp","Practice exercise","Climb","BMT","Summit questions","Mastery test"];
 export const dateOf = stamp=>new Date(stamp).toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"});
 export const time = n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,"0")).join(":");
@@ -7,22 +8,31 @@ export function nextStep(code,tasks){
   return steps.findIndex((_,i)=>!completed.has(i+1))+1;
 }
 export function arrange(day,catalog,tasks,lessons,busy=[]){
-  const seed=Date.parse(day)/86400000, w=new Date(day).getUTCDay();
+  const seed=Date.parse(day)/86400000;
   const rows=[], taught=new Map(), blocked=[];
   function block(s,e,title,p=0){
     rows.push({title,s,e,fixed:true});blocked.push([s-p,e+p]);
   }
-  if(w)block(390,480,"Gym");
-  if(w>0&&w<6)block(570,930,"College",30);
-  else block(780,840,"Lunch");
-  block(1215,1260,"Dinner");
-  if([2,4,6].includes(w)&&!lessons.some(l=>dateOf(l.starts_at).slice(0,7)===day.slice(0,7)))block(960,1080,"IMS class",30);
   const base=Date.parse(day+"T00:00:00+05:30");
   for(const [s,e] of busy)block(s,e,"Google Calendar · Busy");
   for(const l of lessons){
     const d=dateOf(l.starts_at),e=(Date.parse(l.ends_at)-base)/60000;
     if(d===day)block((Date.parse(l.starts_at)-base)/60000,e,l.title,30);
     if(d<=day&&l.chapter)taught.set(l.chapter,{d,e});
+  }
+  const flexible=[];
+  for(const rule of routines(tasks)){
+    if(!occurs(rule,day,lessons)||rule.skip===day)continue;
+    const task=occurrence(rule,day,tasks);
+    if(rule.mode==="flex"){flexible.push(task);continue}
+    if(rule.mode==="any"){
+      rows.push({...task,anytime:true,s:null,e:null,tag:"Anytime"});
+      continue;
+    }
+    const s=rule.at,e=s+rule.minutes,p=rule.padding||0;
+    const conflict=rows.some(x=>x.s!==null&&x.s<e&&x.e>s);
+    rows.push({...task,s,e,fixed:rule.block,tag:"Fixed time",conflict});
+    blocked.push([s-p,e+p]);
   }
   function slot(task,tag,from=480,optional=false){
     let s=Math.max(480,from);
@@ -54,10 +64,7 @@ export function arrange(day,catalog,tasks,lessons,busy=[]){
   const personal=tasks.filter(x=>x.kind==="personal"&&(x.completed_at?x.planned_date===day:x.planned_date<=day))
     .sort((a,b)=>a.due_date.localeCompare(b.due_date)||a.id.localeCompare(b.id));
   for(const t of personal.filter(x=>x.important))slot(t,t.due_date<day?"Overdue":"Important");
-  [["Read the newspaper",30],["Memorise tables",10],["Solve Sudoku",15]].forEach(([title,minutes],i)=>{
-    const id="00000000-0000-4000-8000-"+day.replaceAll("-","")+"000"+i;
-    slot(tasks.find(t=>t.id===id)||{title,minutes,id,kind:"daily"},"Daily");
-  });
+  for(const t of flexible)slot(t,"Routine");
   for(const t of personal.filter(x=>!x.important))slot(t,t.due_date<day?"Moved from "+t.due_date:"Personal");
   for(let i=0;i<3;i++){
     const subject=["QA","LRDI","VARC"][(seed+i)%3];

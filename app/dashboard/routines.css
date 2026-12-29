@@ -1,0 +1,27 @@
+.pace .seriesList{margin-bottom:12px}
+.pace .seriesList h3:last-child{padding-top:26px}
+.pace .seriesTitle,.pace .seriesActions,.pace .seriesLine{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pace .seriesLine{width:100%;padding:15px 8px;border-radius:0;text-align:left;border-bottom:1px solid var(--line)}
+.pace .seriesLine>span{min-width:0;overflow-wrap:anywhere}
+.pace .seriesLine>span>span{display:block;font-size:13px;color:#52685f;margin-top:5px}
+.pace .seriesLine svg{flex:none}
+.pace .seriesTitle button,.pace .seriesActions button,.pace .repeatLink{color:var(--green,#175744);gap:6px;font-weight:600;font-size:13px}
+.pace .seriesEditor{width:min(94vw,455px);max-height:90dvh;overflow:auto;padding:20px}
+.pace .seriesEditor fieldset{display:grid;min-width:0;gap:13px;margin-top:10px;font-size:14px}
+.pace .seriesWeek,.pace .seriesOptions,.pace .seriesTimes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.pace .seriesWeek{margin-top:-9px}
+.pace .seriesOptions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pace .seriesTimes{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+.pace .seriesTimes:empty{display:none}
+.pace .seriesEditor button[aria-pressed]{justify-content:center;padding:11px 1px;border:1px solid #d4ded6;font-size:13px}
+.pace .seriesEditor button[aria-pressed=true]{background:#173e32;color:white}
+.pace .seriesTitle button[aria-pressed]{padding:6px 10px}
+.pace .seriesActions{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:7px}
+.pace .seriesActions .danger{color:#9c3925;margin-left:auto}
+.pace .entry .routineEdit{padding:8px;color:#587065}
+.pace .entry .routineEdit:hover{color:#16472f}
+.pace .entry .noTime{font-size:12px;letter-spacing:-.3px}
+.pace .entry .seriesAction{display:flex;flex:0 0 auto;align-items:center;gap:2px}
+.pace .entry .seriesAction button{padding:8px}
+.pace .entry .seriesAction button:focus-visible,.pace .seriesEditor button:focus-visible{outline:2px solid #317553}
+@media(max-width:520px){.pace .entry .seriesAction button{padding:6px}.pace .seriesWeek button[aria-pressed]{font-size:11px}.pace .entry .noTime{font-size:10px}.pace .seriesEditor{padding:14px}.pace .seriesEditor input{min-width:0}}
