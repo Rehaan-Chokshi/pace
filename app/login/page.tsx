@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {redirect} from "next/navigation";
 import {serverClient} from "../../lib/supabase/server";
 import LoginButton from "./button";
@@ -24,6 +25,7 @@ export default async function Login({searchParams}:{searchParams:Promise<{error?
       <div className="w-full max-w-sm">
         <h2 className="text-3xl font-semibold tracking-tight">Sign in to Pace</h2>
         <p className="mb-8 mt-3 text-stone-600">Use your Google account to open your study planner.</p>
+        <p className="mb-4 text-sm text-stone-600"><Link className="underline" href="/privacy">Privacy policy</Link> · <Link className="underline" href="/terms">Terms of service</Link></p>
         <LoginButton/>
         {error && <p role="alert" className="mt-4 text-red-800">Sign-in didn’t finish. Try again in the same browser. If it happens again, check the callback URLs.</p>}
         <p className="mt-6 text-sm text-stone-500">You can connect Google Calendar separately later.</p>
@@ -31,3 +33,4 @@ export default async function Login({searchParams}:{searchParams:Promise<{error?
     </section>
   </main>;
 }
+
