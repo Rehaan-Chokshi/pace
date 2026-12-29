@@ -7,6 +7,7 @@ import {Check,Plus,Play,BookOpen,CalendarDays,ListChecks,GraduationCap,LogOut,X}
 import {createClient} from "../../lib/supabase/client";
 import {arrange,dateOf,time,steps} from "./schedule.mjs";
 import "./planner.css";
+import Syllabus from "./Syllabus";
 
 const links=[["Today",CalendarDays],["Tasks",ListChecks],["Syllabus",BookOpen],["IMS",GraduationCap]];
 function Timer({session,stop}){
@@ -28,9 +29,10 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  const days=Math.max(0,(Date.parse("2027-11-28")-Date.parse(today))/86400000);
  const complete=c=>tasks.filter(x=>x.chapter===c.code&&x.completed_at).length;
  async function write(action){
-  if(busy)return;
+  if(busy)return false;
   lock(true);warn("");
-  try{await action(createClient())}catch(e){warn(e.message||"Save failed. Reload and try again.")}
+  try{await action(createClient());return true}
+  catch(e){warn(e.message||"Save failed. Reload and try again.");return false}
   finally{lock(false)}
  }
  useEffect(()=>{
@@ -44,15 +46,28 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
   db.from("pace_tasks").update({planned_date:today}).eq("user_id",uid).eq("kind","personal").eq("important",false).is("completed_at",null).lt("planned_date",today)
    .then(({error})=>{if(error)warn(error.message);else setTasks(prev=>prev.map(t=>pending.some(p=>p.id===t.id)&&!t.completed_at?{...t,planned_date:today}:t))});
  },[today,uid,initial]);
- function tick(x){
-  write(async db=>{
+ function resetChapter(c){
+  return write(async db=>{
+   const ids=tasks.filter(t=>t.kind==="chapter"&&t.chapter===c.code&&t.completed_at).map(t=>t.id);
+   if(!ids.length)return;
+   const {data,error}=await db.from("pace_tasks").delete().eq("user_id",uid)
+    .eq("kind","chapter").eq("chapter",c.code).in("id",ids).select("id");
+   if(error)throw error;
+   setTasks(prev=>prev.filter(t=>!data.some(row=>row.id===t.id)));
+  });
+ }
+ function tick(x,day=today,manual=false){
+  return write(async db=>{
    const data={user_id:uid,title:x.title,kind:x.kind,minutes:x.minutes,important:!!x.important,
-    due_date:x.due_date||today,planned_date:today,completed_at:x.completed_at?null:new Date().toISOString()};
+    due_date:x.due_date||day,planned_date:day,completed_at:x.completed_at?null:new Date().toISOString()};
    let q=db.from("pace_tasks");
    if(x.kind==="chapter"&&x.completed_at)q=q.delete().eq("user_id",uid).eq("id",x.id);
    else if(x.kind==="personal")q=q.update(data).eq("user_id",uid).eq("id",x.id);
    else if(x.kind==="daily")q=q.upsert({...data,id:x.id},{onConflict:"user_id,id"});
-   else q=q.insert({...data,chapter:x.chapter,step:x.step});
+   else {
+    const extra=manual?{starts_at:new Date().toISOString()}:{};
+    q=q.insert({...data,...extra,chapter:x.chapter,step:x.step});
+   }
    const {data:saved,error}=await q.select().single();if(error)throw error;
    setTasks(prev=>prev.filter(t=>t.id!==saved.id).concat(x.kind==="chapter"&&x.completed_at?[]:[saved]));
   });
@@ -90,7 +105,7 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  {tab==="Today"&&<><div className="line"><strong>{n} of {items.length} done</strong><span>{items.filter(x=>x.completed_at).reduce((a,x)=>a+x.minutes,0)} min completed</span></div>
  <progress value={n} max={items.length}/>
  {rows.map(x=><div className={"entry "+(x.fixed?"routine":"")} key={x.id||x.chapter||x.title+x.s+x.e}>
- <time>{x.s===null?"Full":time(x.s)}</time>
+ <time>{x.logged?"Done":x.s===null?"Full":time(x.s)}</time>
  {!x.fixed&&<button className={"circle "+(x.completed_at?"checked":"")} disabled={busy} aria-label={"Toggle "+x.title} aria-pressed={!!x.completed_at} onClick={()=>tick(x)}>{x.completed_at&&<Check size={14}/>}</button>}
  <div><strong className={x.completed_at?"strike":""}>{x.title}</strong>
  <p className={x.important?"urgent":""}>{x.fixed?"Until "+time(x.e):[x.tag,x.step&&steps[x.step-1],x.minutes+" min",x.s===null&&"No free slot"].filter(Boolean).join(" · ")}</p></div>
@@ -98,8 +113,8 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  {tab==="Tasks"&&<><p>Flexible tasks move to today when you open the dashboard. Important deadlines stay visible.</p>
  {!tasks.some(x=>x.kind==="personal")&&<p>No personal tasks yet. Use Add task to create one.</p>}
  {tasks.filter(x=>x.kind==="personal").sort((a,b)=>a.planned_date.localeCompare(b.planned_date)).map(x=><div key={x.id} className="entry"><div><strong>{x.title}</strong><p>{x.completed_at?"Done":x.important?"Important":"Flexible"} · {x.planned_date} · {x.minutes} min</p></div><button disabled={busy} aria-label="Delete task" onClick={()=>remove(x,false)}><X size={18}/></button></div>)}</>}
- {tab==="Syllabus"&&[1,2,3,4].map(m=><details key={m}><summary>Module {m} · {chapters.filter(x=>x.module===m).length} chapters</summary>
- {chapters.filter(x=>x.module===m).map(c=><div className="entry" key={c.code}><div>{c.title}<p>{c.code} · {steps[complete(c)]||"Complete"}</p></div>{complete(c)}/7</div>)}</details>)}
+ {tab==="Syllabus"&&<Syllabus chapters={chapters} tasks={tasks} today={today} lessons={lessons}
+    rows={items} busy={busy} tick={tick} reset={resetChapter} error={error} start={start}/>}
  {tab==="IMS"&&<><ImportIMS uid={uid} today={today} chapters={chapters} lessons={lessons} setLessons={setLessons}/><h3>Manual lessons</h3><p>Default classes run Tue, Thu and Sat from 16:00 to 18:00. Enter every lesson for a month once you start replacing that month’s defaults.</p>
  <form onSubmit={e=>add(e,true)} className="fields"><label>Chapter<select name="code">{chapters.map(c=><option key={c.code} value={c.code}>{c.code} · {c.title}</option>)}</select></label>
  <label>Date<input name="date" type="date" defaultValue={today} required/></label>
@@ -120,4 +135,3 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  {error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>Save task</button></form></dialog>
  {timer&&<Timer key={timer.title} session={timer} stop={()=>start(null)}/>}</main>
 }
-

@@ -1,6 +1,11 @@
 export const steps=["Class exercise","Base Camp","Practice exercise","Climb","BMT","Summit questions","Mastery test"];
 export const dateOf = stamp=>new Date(stamp).toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"});
 export const time = n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,"0")).join(":");
+// A user may record any stage independently or reopen an earlier one.
+export function nextStep(code,tasks){
+  const completed=new Set(tasks.filter(t=>t.kind==="chapter"&&t.chapter===code&&t.completed_at).map(t=>t.step));
+  return steps.findIndex((_,i)=>!completed.has(i+1))+1;
+}
 export function arrange(day,catalog,tasks,lessons,busy=[]){
   const seed=Date.parse(day)/86400000, w=new Date(day).getUTCDay();
   const rows=[], taught=new Map(), blocked=[];
@@ -35,7 +40,12 @@ export function arrange(day,catalog,tasks,lessons,busy=[]){
   const done=tasks.filter(x=>x.kind==="chapter"&&x.completed_at);
   for(const x of done.filter(x=>x.planned_date===day)){
     const c=catalog.find(c=>c.code===x.chapter);
-    if(c)study(c,x.step,x.important,taught.get(c.code)?.e||480,x);
+    if(!c)continue;
+    // Extra work logged directly from the syllabus must not reserve a future slot.
+    if(x.starts_at){
+      rows.push({...x,tag:c.subject,s:null,logged:true});
+      seen.add(c.code);
+    }else study(c,x.step,x.important,taught.get(c.code)?.e||480,x);
   }
   for(const [code,l] of taught){
     const c=catalog.find(c=>c.code===code);
@@ -52,10 +62,10 @@ export function arrange(day,catalog,tasks,lessons,busy=[]){
   for(let i=0;i<3;i++){
     const subject=["QA","LRDI","VARC"][(seed+i)%3];
     if(rows.some(r=>r.tag===subject))continue;
-    const pool=catalog.filter(c=>c.subject===subject&&!seen.has(c.code)&&(c.module<=2||taught.has(c.code)))
+    const pool=catalog.filter(c=>c.subject===subject&&!seen.has(c.code)&&(c.module<=2||taught.has(c.code)||done.some(x=>x.chapter===c.code)))
       .map(c=>({c,n:done.filter(x=>x.chapter===c.code).length})).filter(x=>x.n<7)
       .sort((a,b)=>Number(taught.has(b.c.code))-Number(taught.has(a.c.code))||b.n-a.n);
-    if(pool.length){const {c,n}=pool[0];study(c,n+1)}
+    if(pool.length){const {c,n}=pool[0];study(c,nextStep(c.code,done))}
   }
   return rows.sort((a,b)=>(a.s??1500)-(b.s??1500));
 }

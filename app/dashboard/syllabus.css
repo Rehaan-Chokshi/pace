@@ -1,0 +1,30 @@
+.pace .courseSearch,.pace .courseInfo,.pace .unitStep,.pace .unitStep label,.pace .unitDate{display:flex;align-items:center;gap:10px}
+.pace .courseSearch{padding:0 14px;border-radius:10px;background:white;border:1px solid var(--line)}
+.pace .courseSearch:focus-within{outline:2px solid #39745c}
+.pace .courseSearch input[type=search]{border:0;outline:none;min-width:0;margin:0}
+.pace .courseFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.pace .courseFilters select{background:white;font-size:13px;min-width:0;padding:10px 5px}
+.pace .courseInfo,.pace .unitDate{justify-content:space-between;color:#496357;font-size:13px;flex-wrap:wrap}
+.pace .courseInfo button{font-size:13px;color:var(--ink);gap:7px}
+.pace .course h2{color:var(--ink);font:650 16px system-ui;letter-spacing:0;margin:22px 0 12px}
+.pace .unit{border-top:1px solid var(--line)}
+.pace .unitOpen{border:1px solid #bbcebf;background:white;border-radius:12px;margin:6px 0}
+.pace .unitHead{width:100%;text-align:left;padding:17px 10px}
+.pace .unitHead svg{flex:none;transition:transform .2s}
+.pace .unitOpen .unitHead svg{transform:rotate(180deg)}
+.pace .unitText{flex:1;min-width:0;overflow-wrap:anywhere}
+.pace .unitText strong{font-size:15px;color:var(--ink)}
+.pace .unitText>span,.pace .stepMeta{display:block;font-size:12px;color:#607069;margin-top:4px}
+.pace .unitCount{font-variant-numeric:tabular-nums;font-size:12px;min-width:78px;text-align:right}
+.pace .unitCount progress{margin:6px 0 0}
+.pace .unitBody{padding:0 16px 6px}
+.pace .unitDate input[type=date]{width:auto;margin:0;padding:6px}
+.pace .unitBody p{margin:10px 0}
+.pace .unitStep{border-top:1px solid var(--line)}
+.pace .unitStep label{flex:1;cursor:pointer;padding:11px 0;font-size:14px}
+.pace .unitStep input{width:19px;height:19px;accent-color:#175744;cursor:pointer}
+.pace .unitStep input:checked+span{color:#47775b}
+.pace .unitStep input:checked+span .stepMeta{color:#47775b}
+.pace .unitBody .courseInfo{border-top:1px solid var(--line);padding:5px 0}
+.pace .unitBody .courseInfo span{flex:1;min-width:90px;overflow-wrap:anywhere}
+@media(max-width:480px){.pace .courseFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.pace .courseFilters select:last-child{grid-column:span 2}.pace .unitHead{gap:7px;padding:14px 6px}.pace .unitBody{padding-inline:10px}}
