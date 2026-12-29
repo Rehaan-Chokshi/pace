@@ -1,0 +1,44 @@
+.pace header .pmLaunch{margin-left:auto;gap:6px;font-size:15px;letter-spacing:0}
+.pmRoom,.pmMini{color:#fff8db;background:#022f30;font:500 16px/1.4 system-ui,sans-serif}
+.pmRoom{position:fixed;inset:0;margin:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0}
+body:has(.pmRoom[open]){overflow:hidden}
+.pmScene{isolation:isolate;position:relative;display:grid;place-items:center;min-height:max(100dvh,500px);padding:72px 0 42px}
+.pmScene:before{content:"";position:absolute;inset:0;z-index:-2;background:url(/pace-night.webp) center bottom/100% 100% no-repeat;transition:filter 1s}
+.pmScene[data-rest=true]:before{filter:hue-rotate(42deg)}
+.pmScene:after{content:"✦";position:absolute;left:29%;top:17%;color:#ffd55a;text-shadow:39vw 51vh #fff9cc,33vw -9vh orange,1vw 54vh orange;animation:pmGlow 3s infinite alternate;z-index:-1}
+@keyframes pmGlow{from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:translateY(-6px)}}
+.pmRoom button,.pmMini button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;min-width:44px;border-radius:50px;border:0;background:#032d30ba;color:inherit;font:inherit;cursor:pointer;transition:background .2s,transform .2s}
+.pmRoom button:hover,.pmMini button:hover{background:#29635d;transform:translateY(-2px)}
+.pmTop,.pmControls,.pmModes,.pmMini,.pmDots{display:flex;align-items:center;justify-content:center;gap:10px}
+.pmTop{position:absolute;top:16px;left:4%;right:4%}
+.pmTop strong{margin-right:auto;font-size:22px;letter-spacing:-1px}
+.pmScene section{text-align:center;position:relative;width:min(100%,660px);background:radial-gradient(ellipse,#022e30ab,transparent 70%)}
+.pmModes{background:#002227ad;border:1px solid #fff3;width:fit-content;margin:auto;border-radius:40px;padding:4px;gap:0}
+.pmModes button{font-size:14px;padding:0 17px;background:none}
+.pmModes button[aria-pressed=true]{background:#fff5d8;color:#053331}
+.pmCaption{margin:28px auto 0;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffeecc}
+.pmDigits{font-size:min(16vw,25vh,208px);font-weight:650;letter-spacing:-.075em;padding-right:.075em;line-height:1.12;font-variant-numeric:tabular-nums;text-shadow:0 6px #00252555}
+.pmDots{margin:20px auto 34px}
+.pmDots i{width:10px;height:10px;border-radius:50%;border:1px solid #fff6c9}
+.pmDots .lit{background:#ffad47}
+.pmControls button{width:52px;height:52px;border:1px solid #fff5}
+.pmControls .pmGo{width:164px;height:62px;background:#dff596;color:#093633;font-weight:700;font-size:20px;box-shadow:0 5px #427460}
+.pmControls .pmGo:hover{background:#fff6cc}
+.pmRoom .pmDuration{margin-top:12px;padding:0 16px}
+.pmMini{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);border-radius:32px;box-shadow:0 6px 24px #00232344;padding:5px 8px 5px 16px;white-space:nowrap;z-index:99;font-variant-numeric:tabular-nums}
+.pmMini button{font-size:14px}
+@media(max-aspect-ratio: 6/5){
+.pmScene:before{background:linear-gradient(#022f30,transparent 22%) center bottom/100% 62vw no-repeat,url(/pace-night.webp) center bottom/110% auto no-repeat}
+.pmScene{padding-bottom:min(43vw,31vh)}
+.pmDigits{font-size:27vw}
+.pmModes button{padding:0 12px;font-size:13px}
+.pmScene:after{top:12%;left:13%}
+}
+@media(max-width:520px){
+.pace header{gap:4px;font-size:19px;flex-wrap:wrap}
+.pace header .primary,.pace header .pmLaunch{font-size:13px;padding:8px;gap:4px}
+.pace header .pmLaunch svg{display:none}
+.pmTop{gap:3px}
+}
+@media(max-height:560px){.pmDigits{font-size:min(22vw,100px)}.pmScene{padding-bottom:40px}.pmDots{margin:14px}.pmCaption{margin-top:14px}}
+@media(prefers-reduced-motion:reduce){.pmScene:after{animation:none}.pmRoom button,.pmScene:before{transition:none}}
