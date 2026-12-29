@@ -3,7 +3,7 @@ import ImportIMS from "./ImportIMS";
 import "./ims.css";
 import CalendarPanel from "./CalendarPanel";
 import {useState,useEffect,useRef} from "react";
-import {Pencil,Repeat2,Check,Plus,Play,BookOpen,CalendarDays,ListChecks,GraduationCap,LogOut,X} from "lucide-react";
+import {Timer,Pencil,Repeat2,Check,Plus,Play,BookOpen,CalendarDays,ListChecks,GraduationCap,LogOut,X} from "lucide-react";
 import {createClient} from "../../lib/supabase/client";
 import {arrange,dateOf,time,steps} from "./schedule.mjs";
 import "./planner.css";
@@ -13,19 +13,12 @@ import {RoutineList,RoutineEditor} from "./Routines";
 import {routines,template,builtin,templateDate} from "./routines.mjs";
 
 const links=[["Today",CalendarDays],["Tasks",ListChecks],["Syllabus",BookOpen],["IMS",GraduationCap]];
-function Timer({session,stop}){
- const [left,setLeft]=useState(session.minutes*60);
- useEffect(()=>{
-  const end=Date.now()+session.minutes*60000;
-  const clock=setInterval(()=>setLeft(Math.max(0,Math.ceil((end-Date.now())/1000))),500);
-  return ()=>clearInterval(clock);
- },[session]);
- return <div className="focusbar">{session.title} · {left?time(left):"Time’s up"} <button onClick={stop} aria-label="Stop timer"><X size={18}/></button></div>
-}
+import Pomodoro from "./Pomodoro";
 export default function Planner({uid,email,today,chapters,initial,classes,logout}){
  const [tasks,setTasks]=useState(initial),[lessons,setLessons]=useState(classes);
  const [tab,go]=useState("Today"),[busy,lock]=useState(false),[error,warn]=useState("");
- const [timer,start]=useState(null),dialog=useRef(null);
+ const focus=useRef(null),dialog=useRef(null);
+ const start=task=>focus.current?.open(task);
  const [slots,setSlots]=useState([]);
  const [editing,setEditing]=useState(null);
  const list=routines(tasks);
@@ -47,7 +40,7 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
    }
   });
   if(success){
-   if(timer?.series===rule.id)start(null);
+   focus.current?.forget(rule.id);
    setEditing(null);
    if(!remove&&(rule.start>today||!rule.days.includes(new Date(today).getUTCDay())))go("Tasks");
   }
@@ -123,8 +116,8 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
    (lesson?setLessons:setTasks)(prev=>prev.filter(t=>t.id!==x.id));
   });
  }
- return <main className="pace">
- <header><b><i>///</i> Pace</b><button className="primary" onClick={()=>dialog.current.showModal()}><Plus size={17}/> Add task</button></header>
+ return <><main className="pace">
+ <header><b><i>///</i> Pace</b><button className="pmLaunch" onClick={()=>start()}><Timer size={18}/> Pomodoro</button><button className="primary" onClick={()=>dialog.current.showModal()}><Plus size={17}/> Add task</button></header>
  <div className="shell"><nav>{links.map(([label,Icon])=><button className={tab===label?"sel":""} key={label} onClick={()=>go(label)}><Icon size={18}/>{label}</button>)}
  <form action={logout}><button title={email} aria-label="Sign out"><LogOut size={17}/><span>Sign out</span></button></form></nav>
  <section key={tab}>
@@ -140,7 +133,7 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  <p className={x.important||x.conflict?"urgent":""}>{x.conflict&&"Overlap · "}{x.anytime?"Routine":x.fixed?"Until "+time(x.e):[x.tag,x.step&&steps[x.step-1],x.minutes+" min",x.s===null&&"No free slot"].filter(Boolean).join(" · ")}</p></div>
  <div className="seriesAction">
  {x.series&&<button className="routineEdit" title="Edit routine" aria-label={"Edit routine "+x.title} onClick={()=>edit(list.find(r=>r.id===x.series))}><Pencil size={15}/></button>}
- {!x.fixed&&!x.completed_at&&!x.anytime&&<button aria-label={"Start "+x.title} title="Start timer" onClick={()=>start({...x})}><Play size={16}/></button>}</div></div>)}</>}
+ {!x.fixed&&!x.completed_at&&!x.anytime&&<button aria-label={"Start "+x.title} title="Start timer" onClick={()=>start({...x,title:x.step?x.title+" · "+steps[x.step-1]:x.title})}><Play size={16}/></button>}</div></div>)}</>}
  {tab==="Tasks"&&<><RoutineList list={list} today={today} lessons={lessons} edit={edit}/><p>Flexible tasks move to today when you open the dashboard. Important deadlines stay visible.</p>
  {!tasks.some(x=>x.kind==="personal")&&<p>No personal tasks yet. Use Add task to create one.</p>}
  {tasks.filter(x=>x.kind==="personal").sort((a,b)=>a.planned_date.localeCompare(b.planned_date)).map(x=><div key={x.id} className="entry"><div><strong>{x.title}</strong><p>{x.completed_at?"Done":x.important?"Important":"Flexible"} · {x.planned_date} · {x.minutes} min</p></div><button disabled={busy} aria-label="Delete task" onClick={()=>remove(x,false)}><X size={18}/></button></div>)}</>}
@@ -166,5 +159,5 @@ export default function Planner({uid,email,today,chapters,initial,classes,logout
  <label>Minutes<input name="minutes" type="number" min="5" max="240" defaultValue="30" required/></label>
  <label><input type="checkbox" name="priority"/> Important · keep deadline</label>
  {error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>Save task</button></form></dialog>
- {timer&&<Timer key={timer.title} session={timer} stop={()=>start(null)}/>}</main>
+ </main><Pomodoro key={uid} uid={uid} ref={focus}/></>
 }
